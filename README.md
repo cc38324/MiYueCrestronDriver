@@ -1,5 +1,7 @@
 # 米悦 MiYue 快思聪 Crestron 驱动
 
+📖 集成商/安装工程师说明书:[中文](docs/crestron/README.md) · [English](docs/crestron/README.en.md)
+
 [中文](#中文) · [English](#english)
 
 ---

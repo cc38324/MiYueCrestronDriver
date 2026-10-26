@@ -74,11 +74,9 @@ namespace MiYue.Core.Engine
 
         /// <summary>
         /// AVTransport Next/Previous - the firmware's single button arbiter (wrap, shuffle order, Bluetooth
-        /// AVRCP / AirPlay reverse control). Only a genuine SOAP fault proves the firmware lacks it; then
+        /// AVRCP / AirPlay reverse control). Only fault 401/501 permits the unsupported-action fallback;
         /// emulate a plain queue step (no wrap) from a FRESH GetQueue index. A timeout / transport loss may
         /// mean Next already ran, so no blind SeekToTrack there (it would double-skip).
-        /// (C4 difference: the C4 driver does SeekToTrack index math first and Next/Previous only when the
-        /// SCPD lists them; the newer HA behaviour is followed here.)
         /// </summary>
         public void Skip(bool forward)
         {
@@ -90,7 +88,7 @@ namespace MiYue.Core.Engine
             string action = forward ? "Next" : "Previous";
             _link.Call(Services.AVTransport, action, SoapArgs.Instance(), r =>
             {
-                if (r.Ok || !r.IsFault)
+                if (r.Ok || !r.IsUnsupportedAction)
                 {
                     AfterCommand(r, action);
                     return;

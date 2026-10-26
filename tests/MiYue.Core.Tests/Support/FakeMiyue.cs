@@ -146,6 +146,7 @@ namespace MiYue.Core.Tests.Support
             ("The Look Of Love", "Diana Krall", 15),
         };
         public bool SupportsNext = true;
+        public int NextFaultCode;
         public bool RendererHidden;   // older-firmware slave: /MediaRenderer/* -> 404
         public bool OpenSpdif;
         public string SensorsJson;
@@ -275,6 +276,7 @@ namespace MiYue.Core.Tests.Support
                     return Ok();
                 case "Next":
                 case "Previous":
+                    if (NextFaultCode != 0) return Fault(NextFaultCode, "Rejected");
                     if (!SupportsNext) return Fault(401, "Invalid Action");
                     CurrentIndex = (CurrentIndex + (c.Action == "Next" ? 1 : Queue.Count - 1)) % Queue.Count;
                     return Ok();

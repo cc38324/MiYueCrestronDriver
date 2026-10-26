@@ -1,6 +1,6 @@
 # 米悦 MiYue 快思聪 Crestron 驱动
 
-[中文](#中文) · [English](#english)
+[中文](#中文) · [English](#english) · [2026-10-26 审查记录](AUDIT-20261026.md)
 
 ---
 
@@ -13,7 +13,7 @@
 | 组成 | 文件 | 状态 |
 |---|---|---|
 | SIMPL# 库(全部网络、解析、轮询) | `src/MiYue.Crestron` → `MiYue.Crestron.clz` | **已用 Crestron SDK 2.21.274 编译**,未上真机 |
-| 纯逻辑核心(无 Crestron 依赖) | `src/MiYue.Core` | 124 个单元测试通过 |
+| 纯逻辑核心(无 Crestron 依赖) | `src/MiYue.Core` | 133 项单元测试通过（1.0.1） |
 | 播放器 SIMPL+ 模块 | `simplplus/MiYue Player v1.0.usp` | **未经 SIMPL+ 编译器验证** |
 | 列表浏览 SIMPL+ 模块 | `simplplus/MiYue Browser v1.0.usp` | **未经 SIMPL+ 编译器验证** |
 | 用户宏 | `macro/MiYue Player.umc`(`gen_umc.py` 生成) | **未验证,且缺少宏参数定义** |
@@ -56,7 +56,7 @@ dotnet test tests/MiYue.Core.Tests
 
 | 模块 | 参数 | 说明 | 默认 |
 |---|---|---|---|
-| Player | `IP_Address` | 播放器 IP;HTTP 端口 49495..49520 自动探测,记住上次端口 | — |
+| Player | `IP_Address` | 播放器 IP 或 `IP:端口`，如 `192.168.1.97:50102`；裸 IP 先试记忆端口，再探测 49495..49520 | — |
 | Player | `Poll_Interval` | 状态轮询周期(秒,1..60) | 3 |
 | Player | `Volume_Step` | Vol_Up/Vol_Down 步进(1..20) | 5 |
 | 两者 | `Debug_Mode` | 1 = 控制台诊断输出 | 0 |
@@ -71,7 +71,7 @@ dotnet test tests/MiYue.Core.Tests
 | 信号 | 作用 |
 |---|---|
 | `Play` `Pause` `Play_Pause` `Stop` | AVTransport Play/Pause/Stop(Play_Pause 按当前状态切换) |
-| `Next_Track` `Previous_Track` | AVTransport Next/Previous;固件回 SOAP 故障时退回 SeekToTrack(±1,不回绕);收音机/AUX/SPDIF/DLNA 投入时忽略(看 `Can_Skip_Fb`) |
+| `Next_Track` `Previous_Track` | AVTransport Next/Previous；仅故障码 401/501 允许退回 SeekToTrack(±1,不回绕)；705、超时或连接中断不会再次切歌；收音机/AUX/SPDIF/DLNA 投入时忽略(看 `Can_Skip_Fb`) |
 | `Vol_Up` `Vol_Down` | 按下步进一次,按住每 400 ms 继续;音量未知时忽略 |
 | `Mute_On` `Mute_Off` `Mute_Toggle` | 静音 |
 | `Mode_Normal` `Mode_Repeat_All` `Mode_Repeat_One` `Mode_Shuffle` | 播放模式 |
@@ -203,7 +203,7 @@ dotnet test tests/MiYue.Core.Tests
 - 从机上的播放/暂停等命令发给从机本身(与 HA 一致);只有 `Play_URL` 改投组长。安卓从机的
   `SeekToTrack` 会把它拉出组 —— 因此从机的上/下一首只在 Linux 固件报告 `-105` 时才允许。
 - 老固件从机隐藏 MediaRenderer(404):音量/静音读取会暂停 10 个周期后重试,不会判为离线。
-- 上次成功的端口只保存在内存中(程序重启后从 49495 起重新探测,最多 26 次、每次 2 s)。
+- 上次成功的端口只保存在内存中。范围外端口请在 IP_Address 指定 IP:端口；裸 IP 重启后从 49495 起探测，最多 26 次、每次 2 s。
 - SOAP 请求不会自动重发(HA 只在连接被复位时重发一次),三次连续传输失败视为离线并重新探测。
 - 收藏/取消收藏、本地曲库、NAS、闹钟、情景编辑、语音文件播放未实现。
 - 同一时刻每台播放器最多 2 个在途请求;轮询绝不重叠,周期看门狗 60 s、单请求看门狗 16 s。
@@ -211,7 +211,7 @@ dotnet test tests/MiYue.Core.Tests
 ### 固件差异说明(两份参考实现的分歧)
 
 - **Next/Previous**:C4 契约记录安卓 SCPD 列出、Linux 未列出但可用;HA CONTRACT 则相反。
-  本驱动不依赖 SCPD:直接调用,只在真正的 SOAP 故障时退回 SeekToTrack(按 HA)。
+  本驱动不依赖 SCPD:直接调用,只在故障码 401/501 时退回 SeekToTrack；705 等拒绝和传输异常不会退回。
 - **GetTimeline**:C4 说仅 Linux,HA 说仅安卓 —— 本驱动不使用。
 - **MiyueUpdate** 作为平台判别:两份文档结论相反 —— 本驱动不做平台判别。
 - **从机渲染器**:C4 说当前固件始终暴露 MediaRenderer,HA 说安卓从机 404 —— 两种情况都兼容。
@@ -229,7 +229,7 @@ Control4 driver and the Home Assistant integration.
 | Part | Files | Status |
 |---|---|---|
 | SIMPL# library (all networking, parsing, polling) | `src/MiYue.Crestron` → `MiYue.Crestron.clz` | **compiled against Crestron SDK 2.21.274**, never run on hardware |
-| Pure-logic core (no Crestron dependency) | `src/MiYue.Core` | 124 unit tests pass |
+| Pure-logic core (no Crestron dependency) | `src/MiYue.Core` | 133 unit tests pass (1.0.1) |
 | Player SIMPL+ module | `simplplus/MiYue Player v1.0.usp` | **not compiled by SIMPL+** |
 | Browse SIMPL+ module | `simplplus/MiYue Browser v1.0.usp` | **not compiled by SIMPL+** |
 | User macro | `macro/MiYue Player.umc` (made by `gen_umc.py`) | **unverified, argument definition missing** |
@@ -271,7 +271,7 @@ Tests run on any OS and need no device: `dotnet test tests/MiYue.Core.Tests`, ru
 
 | Module | Parameter | Meaning | Default |
 |---|---|---|---|
-| Player | `IP_Address` | player IP. The HTTP port is probed from 49495 to 49520, and the last good port is tried first | — |
+| Player | `IP_Address` | player IP or IP:port (e.g. 192.168.1.97:50102). Bare IP tries the remembered port, then 49495..49520 | — |
 | Player | `Poll_Interval` | status poll period in seconds (1..60) | 3 |
 | Player | `Volume_Step` | step size for Vol_Up/Vol_Down (1..20) | 5 |
 | both | `Debug_Mode` | 1 = print diagnostics to the console | 0 |
@@ -286,7 +286,7 @@ Tests run on any OS and need no device: `dotnet test tests/MiYue.Core.Tests`, ru
 | Signal | Action |
 |---|---|
 | `Play` `Pause` `Play_Pause` `Stop` | AVTransport Play/Pause/Stop. Play_Pause toggles based on the current state |
-| `Next_Track` `Previous_Track` | AVTransport Next/Previous. On a genuine SOAP fault it falls back to SeekToTrack ±1 without wrapping. Ignored while radio, AUX, SPDIF or a DLNA cast is playing (see `Can_Skip_Fb`) |
+| `Next_Track` `Previous_Track` | AVTransport Next/Previous. Only faults 401/501 allow a fresh-index SeekToTrack fallback without wrapping. Other faults and transport errors never double-skip. Ignored while radio, AUX, SPDIF or a DLNA cast is playing (see `Can_Skip_Fb`) |
 | `Vol_Up` `Vol_Down` | one step when pressed, then another every 400 ms while held. Ignored while the volume is unknown |
 | `Mute_On` `Mute_Off` `Mute_Toggle` | mute |
 | `Mode_Normal` `Mode_Repeat_All` `Mode_Repeat_One` `Mode_Shuffle` | play mode |
@@ -439,9 +439,8 @@ On the now-playing page:
   firmware reports `-105`.
 - **Older firmware hides the MediaRenderer on a slave (404).** Volume/mute reads then pause for 10 cycles
   and retry, and the player is not marked offline.
-- **The last good port is kept in memory only.** After a program restart, probing starts again at 49495:
-  at most 26 probes of 2 s each.
-- **SOAP requests are never re-sent.** HA retries only on a connection reset. Three consecutive transport
+- **The last good port is kept in memory only.** Set IP_Address to IP:port for out-of-range endpoints. With bare IP, a program restart starts at 49495: at most 26 probes of 2 s each.
+- **SOAP writes are never re-sent.** HA also retries only read actions after a connection reset. Three consecutive transport
   failures mark the player offline and trigger a new probe.
 - **Not implemented:** collect/uncollect, local library, NAS, alarms, scene editing, voice-file playback.
 - **Request limits:** at most 2 requests in flight per player. Polls never overlap. There is a 60 s cycle
@@ -451,7 +450,7 @@ On the now-playing page:
 
 - **Next/Previous.** The C4 contract says the Android SCPD lists them and the Linux one doesn't; HA's
   CONTRACT says the opposite. This driver ignores the SCPD, calls them directly and falls back to
-  SeekToTrack only on a genuine SOAP fault (as HA does).
+  SeekToTrack only on fault 401/501; rejection 705 and transport loss never trigger the fallback.
 - **GetTimeline.** C4 says Linux-only, HA says Android-only. Not used.
 - **MiyueUpdate as a platform discriminator.** The references disagree. This driver does not
   discriminate between platforms.

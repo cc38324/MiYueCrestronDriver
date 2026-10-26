@@ -25,6 +25,7 @@ namespace MiYue.Core.Engine
 
         private readonly Runtime _rt;
         private readonly DeviceLink _link;
+        private string _endpoint = string.Empty;
         private readonly OutputCache _out;
 
         // configuration
@@ -228,7 +229,10 @@ namespace MiYue.Core.Engine
         private void DoStart(string ip, int pollSeconds, int volumeStep, IOutputSink sink)
         {
             DoStop();
-            Ip = (ip ?? string.Empty).Trim();
+            _endpoint = (ip ?? string.Empty).Trim();
+            string host;
+            int configuredPort;
+            Ip = Upnp.PortPolicy.TryEndpoint(ip, out host, out configuredPort) ? host : string.Empty;
             _pollMs = (pollSeconds <= 0 ? DefaultPollMs / 1000 : Math.Min(60, pollSeconds)) * 1000;
             _volumeStep = volumeStep <= 0 ? 5 : Math.Min(20, volumeStep);
             _out.Sink = sink;
@@ -237,7 +241,7 @@ namespace MiYue.Core.Engine
             _rt.Register(this);
             _rt.Log.Debug("MiYue " + Ip + ": start (poll " + _pollMs + " ms)");
             Publish();
-            _link.Start(Ip);
+            _link.Start(ip);
             ArmPositionTick();
         }
 
@@ -344,7 +348,7 @@ namespace MiYue.Core.Engine
                 case PlayerSignals.DiGroupLeave: _rt.Groups.Unjoin(this); break;
                 case PlayerSignals.DiGroupDissolve: _rt.Groups.Dissolve(this); break;
                 case PlayerSignals.DiRefresh: Refresh(); break;
-                case PlayerSignals.DiReconnect: _link.Start(Ip); break;
+                case PlayerSignals.DiReconnect: _link.Start(_endpoint); break;
                 default:
                     _rt.Log.Debug("MiYue " + Ip + ": unknown digital input " + index);
                     break;

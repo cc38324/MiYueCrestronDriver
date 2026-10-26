@@ -24,7 +24,8 @@ MiYue Player v1.0 - controls one MiYue background-music player over UPnP/SOAP.
 Requires MiYue.Crestron.clz (SIMPL# library, 4-series) next to this module.
 
 PARAMETERS
-  IP_Address        player IP (the HTTP port 49495..49520 is found automatically)
+  IP_Address        player IP or IP:port, e.g. 192.168.1.97:50102
+                    (bare IP probes the remembered port, then 49495..49520)
   Poll_Interval     status poll period in seconds (1..60, default 3)
   Volume_Step       step for Vol_Up / Vol_Down (1..20, default 5)
   Debug_Mode        1 = print diagnostics to the processor console

@@ -80,7 +80,9 @@ namespace MiYue.Core.Engine
         public PlayerEngine FindPlayer(string ipOrKey)
         {
             if (string.IsNullOrEmpty(ipOrKey)) return null;
-            var key = ipOrKey.Trim();
+            string key;
+            int port;
+            if (!Upnp.PortPolicy.TryEndpoint(ipOrKey, out key, out port)) key = ipOrKey.Trim();
             foreach (var p in _players)
                 if (string.Equals(p.Ip, key, StringComparison.OrdinalIgnoreCase)) return p;
             foreach (var p in _players)

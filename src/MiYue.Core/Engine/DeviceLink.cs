@@ -27,6 +27,7 @@ namespace MiYue.Core.Engine
         private int _resolveGeneration;
         private bool _stopped = true;
         private int _failures;
+        private int _preferredPort;
 
         public string Ip { get; private set; }
         public int Port { get; private set; }
@@ -62,7 +63,14 @@ namespace MiYue.Core.Engine
         public void Start(string ip)
         {
             Stop();
-            Ip = (ip ?? string.Empty).Trim();
+            string host;
+            if (!PortPolicy.TryEndpoint(ip, out host, out _preferredPort))
+            {
+                Ip = string.Empty;
+                SetStatus("IP:port 无效 / Invalid IP:port");
+                return;
+            }
+            Ip = host;
             _stopped = false;
             _resolveAttempts = 0;
             if (Ip.Length == 0)
@@ -103,7 +111,7 @@ namespace MiYue.Core.Engine
             Resolving = true;
             int gen = ++_resolveGeneration;
             SetStatus("正在连接 / Connecting " + Ip + " ...");
-            var ports = PortPolicy.ProbeOrder(_rt.LastGoodPort(Ip));
+            var ports = PortPolicy.ProbeOrder(_rt.LastGoodPort(Ip), _preferredPort);
             ProbeNext(gen, ports, 0);
         }
 

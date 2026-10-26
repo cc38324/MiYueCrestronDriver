@@ -140,12 +140,29 @@ namespace MiYue.Core.Upnp
         public const int LastPort = 49520;
         public static readonly int[] BackoffSeconds = { 5, 15, 30, 60 };
 
-        public static List<int> ProbeOrder(int lastGood)
+        /// <summary>Optional explicit port: bare host retains the legacy automatic probe.</summary>
+        public static bool TryEndpoint(string configured, out string host, out int port)
+        {
+            host = (configured ?? string.Empty).Trim();
+            port = 0;
+            int colon = host.LastIndexOf(':');
+            if (colon < 0) return true;
+            int value;
+            if (colon == 0 || host.IndexOf(':') != colon ||
+                !int.TryParse(host.Substring(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out value) ||
+                value < 1 || value > 65535) return false;
+            host = host.Substring(0, colon);
+            port = value;
+            return true;
+        }
+
+        public static List<int> ProbeOrder(int lastGood, int preferred = 0)
         {
             var list = new List<int>(LastPort - FirstPort + 2);
-            if (lastGood > 0 && lastGood < 65536) list.Add(lastGood);
+            if (preferred > 0 && preferred < 65536) list.Add(preferred);
+            if (lastGood > 0 && lastGood < 65536 && !list.Contains(lastGood)) list.Add(lastGood);
             for (int p = FirstPort; p <= LastPort; p++)
-                if (p != lastGood) list.Add(p);
+                if (!list.Contains(p)) list.Add(p);
             return list;
         }
 

@@ -48,6 +48,49 @@ namespace MiYue.Core.Tests
         }
 
         [Fact]
+        public void Explicit_high_port_preserves_bare_host_group_and_browser_identity()
+        {
+            var rig = new Rig();
+            rig.AddDevice(Ip, 50102);
+            var (p, sink) = rig.StartPlayer(Ip + ":50102");
+            Assert.True(sink.Dig(S.DoOnline));
+            Assert.Equal(50102, sink.Ana(S.AoPort));
+            Assert.Equal(Ip, p.Ip);
+            Assert.Single(rig.Net.Gets);
+            Assert.Same(p, rig.Rt.FindPlayer(Ip));
+            Assert.Same(p, rig.Rt.FindPlayer(Ip + ":50102"));
+        }
+
+        [Theory]
+        [InlineData(":50102")]
+        [InlineData("192.168.1.47:0")]
+        [InlineData("192.168.1.47:65536")]
+        [InlineData("192.168.1.47:abc")]
+        public void Invalid_explicit_port_never_starts_network_requests(string endpoint)
+        {
+            var rig = new Rig();
+            var (p, sink) = rig.StartPlayer(endpoint);
+            Assert.False(sink.Dig(S.DoOnline));
+            Assert.Empty(rig.Net.Gets);
+        }
+
+        [Fact]
+        public void Reconnect_retains_explicit_port_after_initial_failure()
+        {
+            var rig = new Rig();
+            var dev = rig.AddDevice(Ip, 50102);
+            dev.Up = false;
+            var (p, sink) = rig.StartPlayer(Ip + ":50102");
+            Assert.False(sink.Dig(S.DoOnline));
+            dev.Up = true;
+            rig.Net.Gets.Clear();
+            p.Digital(S.DiReconnect, true);
+            rig.Settle();
+            Assert.True(sink.Dig(S.DoOnline));
+            Assert.Equal("http://" + Ip + ":50102/description.xml", rig.Net.Gets.First());
+        }
+
+        [Fact]
         public void Remembers_the_last_good_port_across_restarts()
         {
             var rig = new Rig();
@@ -160,7 +203,7 @@ namespace MiYue.Core.Tests
         }
 
         [Fact]
-        public void Next_fault_falls_back_to_SeekToTrack_from_a_fresh_index()
+        public void Next_unsupported_fault_falls_back_to_SeekToTrack_from_a_fresh_index()
         {
             var rig = new Rig();
             var dev = rig.AddDevice(Ip);
@@ -196,6 +239,24 @@ namespace MiYue.Core.Tests
             Assert.Single(rig.Net.Named("Next"));
             Assert.Empty(rig.Net.Named("SeekToTrack"));
             Assert.Contains("Next", sink.Ser(S.SoLastError));
+        }
+
+        [Theory]
+        [InlineData(402)]
+        [InlineData(701)]
+        [InlineData(705)]
+        public void Next_rejection_never_falls_back_to_queue_seek(int code)
+        {
+            var rig = new Rig();
+            var dev = rig.AddDevice(Ip);
+            var (p, sink) = rig.StartPlayer(Ip);
+            dev.NextFaultCode = code;
+            int queueReads = rig.Net.Named("GetQueue").Count();
+            p.Digital(S.DiNext, true);
+            Assert.Single(rig.Net.Named("Next"));
+            Assert.Empty(rig.Net.Named("SeekToTrack"));
+            Assert.Equal(queueReads, rig.Net.Named("GetQueue").Count());
+            Assert.Contains(code.ToString(), sink.Ser(S.SoLastError));
         }
 
         [Fact]
